@@ -28,6 +28,9 @@ tested on hardware, and what was not, is in [VALIDATION.md](VALIDATION.md).
 - **From v1.x or another OpenWrt build:** boot the release's RAM installer and run
   `sysupgrade` from there ([the RAM installer without UART](docs/no-uart-reflash.md)). Keeping
   settings carries a v1.x configuration over ([upgrading from v1.x](docs/upgrading-from-v1.md)).
+- **Back to an older release: don't flash v1.x from an installed v2**, with `sysupgrade` or in
+  LuCI. v2.1.3 and v2.1.4 accept it, and it can leave a router that doesn't boot (#66). Read
+  [going back to an older release](docs/upgrading-from-v1.md#going-back-to-an-older-release) first.
 - **Back to stock:** `revert.py` from xiaomi-openwrt-install.
 
 ## After installing
@@ -52,14 +55,14 @@ tested on hardware, and what was not, is in [VALIDATION.md](VALIDATION.md).
   On v2.1.3 or earlier, update, or keep your country and set `htmode` to `HT20` on 2.4 GHz and
   `VHT80` on 5 GHz. Don't use another country's code to get Wi-Fi back: you would get that
   country's channels and power limits ([details](docs/regulatory-ru-he.md)).
-- **Units whose NAND has a 128-byte spare area: releases up to v2.1.3 cannot read their flash**
+- **Units whose NAND has a 128-byte spare area need v2.1.4 or later**
   (xiaomi-openwrt-install#7). Stock runs such chips with 8-bit error correction; our device tree
-  forced 4-bit, so every read failed and the installer stopped before flashing. From v2.1.4 the
-  error correction follows the chip, as in stock's loader. Units with a 64-byte spare area (all
-  units tested here) are configured exactly as before. **No 128-byte unit has run v2.1.4 yet**:
-  whether its bootloader reads what OpenWrt writes with 8-bit correction is not known, so the
-  installer refuses such a unit unless told to go ahead (`--allow-untested-8bit-nand`), and a
-  failed install there needs Xiaomi's TFTP recovery or a UART adapter.
+  forced 4-bit up to v2.1.3, so those releases, v1.x included, cannot read the flash and do not
+  boot. From v2.1.4 the error correction follows the chip, as in stock's loader; two such units
+  have installed and booted it, one of them also from a cold start. Units with a 64-byte spare
+  area (all units tested here) are configured exactly as before. To see which one you have, run
+  `cat /sys/class/mtd/mtd0/oobsize` on the router over SSH. **Never flash an older release on a
+  128-byte unit** ([going back](docs/upgrading-from-v1.md#going-back-to-an-older-release)).
 - **802.11s mesh needs host Wi-Fi mode** (`nss.general.wifi_offload='0'`). With NSS Wi-Fi
   offload on, a mesh interface does not come up and takes its radio's AP down until it is
   removed. v2.0.0 resets in host mode whenever a device connects: use v2.0.1 or later (#47).

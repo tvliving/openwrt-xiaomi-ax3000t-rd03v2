@@ -26,15 +26,67 @@ scan results and the probe signal alike: v1.x reads high (see [Not carried](what
 Thresholds set against v1.x numbers (`rssi_reject_assoc_rssi`, `rssi_ignore_probe_request`,
 usteer or DAWN settings, scripts) need the same amount taken off.
 
-## Back to v1.x
+## Going back to an older release
 
-The same route in the other direction: boot a v1.x RAM installer and run `sysupgrade` with a
-v1.x image from there ([the RAM installer without UART](no-uart-reflash.md)). Restore a v1.x
-configuration backup, not one taken on v2. Don't flash a v1.x image in place, neither with
-`sysupgrade` nor in LuCI: from v2.1.3 on nothing refuses it any more (v1.x has
-the same board name), that has not been tested, and keeping settings, LuCI's default, would
-carry a v2 configuration into v1.x. The v1.x `standard` image is the one without NSS
-offload.
+**Check your flash chip first**, on the router over SSH:
+
+```sh
+cat /sys/class/mtd/mtd0/oobsize
+```
+
+- **128:** v2.1.4 is the oldest release that runs on your router, whichever way you flash it.
+  v1.x and v2.0.0 to v2.1.3 force 4-bit error correction and cannot read this chip. Flashed from
+  an installed v2, the bootloader should still start their kernel, which then waits forever for a
+  flash it cannot read: LED off, no LAN, no Wi-Fi, no failsafe. Flashed from an old RAM installer,
+  the kernel is written in a form the bootloader cannot read either.
+- **64:** the releases since v1.7 can read your chip. v1.0 to v1.6 lack one that some units have,
+  the Winbond W25N01KW, so don't go below v1.7.
+
+**To another v2 release**, a plain `sysupgrade` does from v2.1.3 on; v2.0.0 to v2.1.2 need `-F`
+once ([in-place updates](no-uart-reflash.md#in-place-updates)).
+
+### Back to v1.x
+
+The same route as the upgrade, in the other direction: boot a v1.x RAM installer and run
+`sysupgrade` with a v1.x image from there ([the RAM installer without UART](no-uart-reflash.md)).
+Restore a v1.x configuration backup, not one taken on v2. The v1.x `standard` image is the one
+without NSS offload.
+
+**Don't flash a v1.x image from the installed v2**, with `sysupgrade` or in LuCI. It has not been
+tested, one user's router did not start after it (#66), and keeping settings, LuCI's default,
+would carry a v2 configuration into v1.x. v2.1.3 and v2.1.4 accept such an image, because v1.x
+has the same board name.
+
+Releases after v2.1.4 refuse it, unless you insist with `sysupgrade -F` or LuCI's "Force
+upgrade". On a 128-byte chip they refuse every image that forces 4-bit error correction, and
+neither option overrides that. LuCI may still offer "Continue" after that refusal; nothing is
+flashed then.
+
+### If the router no longer starts
+
+An upgrade does not touch the bootloader, which can restore Xiaomi's stock firmware over a cable,
+without opening the router. You need stock 2.0.28 or later
+([download and hash](https://github.com/ADCDS/xiaomi-openwrt-install/blob/main/docs/technical.md#getting-the-images)).
+
+1. Connect a PC to a LAN port, and turn off its Wi-Fi and firewall.
+   - **Windows:** use Xiaomi's MIWIFIRepairTool with that file.
+   - **Linux:** rename the file to `recovery.bin`, put it in an empty folder, and run this with
+     your network card instead of `eth0` and that folder instead of `/path/to/folder`:
+
+     ```sh
+     sudo ip addr add 192.168.31.100/24 dev eth0
+     sudo dnsmasq --interface=eth0 --bind-dynamic --no-daemon --port=0 \
+       --dhcp-range=192.168.31.20,192.168.31.200,5m \
+       --dhcp-boot=recovery.bin,,192.168.31.100 --dhcp-option=66,192.168.31.100 \
+       --enable-tftp --tftp-root=/path/to/folder --tftp-no-blocksize
+     ```
+2. Unplug the router, hold **reset**, plug it in, and keep holding until the LED blinks (8-10
+   seconds). Then release.
+3. Leave it alone for 15 minutes. Then, unless stock already answers at http://192.168.31.1,
+   power-cycle it once.
+
+Then [install again from stock](../README.md#installation). One user has gone from OpenWrt back to
+stock with MIWIFIRepairTool; which flash chip that router had isn't known.
 
 ## Compared with v1.x
 

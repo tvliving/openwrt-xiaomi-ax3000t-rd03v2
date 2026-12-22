@@ -68,8 +68,10 @@ would explain it.
 - Coming from v1.x ([upgrading from v1.x](upgrading-from-v1.md)) or from another OpenWrt build
   for this board. v1.1 to v1.14 refuse an in-place sysupgrade too (v1.0 does not), other builds
   may have another board name, and an in-place update from them has not been tested.
-- Going back to v1.x. An in-place flash of a v1.x image is no longer refused, but it has not
-  been tested and would keep the v2 settings ([back to v1.x](upgrading-from-v1.md#back-to-v1x)).
+- Going back to v1.x. Don't flash a v1.x image in place: v2.1.3 and v2.1.4 accept it, but it has
+  not been tested and can leave a router that doesn't boot (#66). On a unit whose flash chip has
+  a 128-byte spare area v1.x doesn't run at all, from the RAM installer either
+  ([going back to an older release](upgrading-from-v1.md#going-back-to-an-older-release)).
 
 From the RAM installer, `sysupgrade` runs `xiaomi_initramfs_prepare`, which reformats both UBI
 partitions before writing. The kernel partition can be written from the installed system: it
