@@ -80,6 +80,11 @@ fi
 echo "=== images"
 chk "sysupgrade image" "$(ls "$T/$P-squashfs-sysupgrade.bin" 2>/dev/null | wc -l)" 1
 chk "initramfs-factory installer" "$(ls "$T/$P-initramfs-factory.ubi" 2>/dev/null | wc -l)" 1
+# On a chip with a 128-byte spare area the image check (tree patch 0015) refuses any file with
+# this string, and -F does not override it: none of ours may contain it
+for f in "$T/$P-squashfs-sysupgrade.bin" "$T/$P"-initramfs-*.itb "$T/$P"-initramfs-*.ubi; do
+	chk "$(basename "${f#"$T/$P-"}") forces no ECC strength" "$(grep -cF nand-ecc-strength "$f" 2>/dev/null)" 0
+done
 
 echo "=== image contents (root squashfs of the sysupgrade image)"
 X=$W/root
@@ -209,6 +214,14 @@ EOS
 	m_target=$?
 	cp "$W/migrate-tests" "$TREE/migrate-v1x-tests.log"
 	chk "v1.x migration scenarios (host shell, image BusyBox)" "$m_host$m_target" 00
+	# the image check (tree patch 0015, #66), run on the image's BusyBox
+	python3 "$V2/tools/test-downgrade-guard.py" --rootfs "$X" > "$W/guard-tests" 2>&1
+	guard_status=$?
+	cp "$W/guard-tests" "$TREE/downgrade-guard-tests.log"
+	chk "sysupgrade refuses images the unit cannot run" "$guard_status" 0
+	# status 74 is what -F cannot override; without this case it is an ordinary refusal
+	chk "validate_firmware_image: status 74 is not forceable" \
+		"$(grep -A1 -E '^[[:space:]]*74\)$' "$X/usr/libexec/validate_firmware_image" 2>/dev/null | grep -c notify_firmware_broken)" 1
 	# UK 5.8 GHz band (964): its one-entry table compiles to immediates, the "GB" compare
 	# (0x4247) and the low half of 5725000 kHz (0x5b48)
 	od=$(ls "$TREE"/staging_dir/toolchain-*/bin/*-linux-musl-objdump 2>/dev/null | head -1)
