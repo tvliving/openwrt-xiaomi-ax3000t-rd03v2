@@ -79,6 +79,29 @@ by hand on rc1 (C8, C14).
 | C14 | Buttons and LEDs | pass: both LEDs, both buttons, reboot, failsafe, factory reset | b9, rc1 | not re-run (no hardware or device tree change) |
 | C15 | Package signature failures | pass, 8 checks | b9 | not re-run (same signing) |
 
+## After v2.1.4 (not released)
+
+**Images the unit cannot run (#66, tree patch 0015).** Not run on a router: no image has been
+built with it yet, and a downgrade from v2.1.4 to v1.x has not been reproduced on the bench.
+Tested in emulation: the v2.1.4 image's root filesystem with the patched `platform.sh`, under
+qemu, its own `/sbin/sysupgrade -T` on each of the 37 sysupgrade images of the releases v1.0 to
+v2.1.4, with the chip's spare area and the root filesystem type faked.
+
+| Spare area, running from | v1.x (29 images) | v2.0.0 to v2.1.3 (7) | v2.1.4 |
+|---|---|---|---|
+| 128 bytes, NAND | refused, also with `-F` | refused, also with `-F` | accepted |
+| 128 bytes, RAM installer | refused | refused | accepted |
+| 64 bytes, NAND | refused; `-F` overrides | accepted | accepted |
+| 64 bytes, RAM installer | accepted | accepted | accepted |
+| either, NAND, `platform.sh` as shipped in v2.1.4 | accepted | accepted | accepted |
+
+RAM installer files (`initramfs-uImage.itb` and `initramfs-factory.ubi`) have no image metadata,
+so `sysupgrade` takes them only with `-F`. With 128 bytes, those of v1.14 and v2.1.3 are now
+refused with `-F` too, from NAND and from RAM, and v2.1.4's are not; v2.1.4 as shipped takes all
+of them. With 64 bytes `-F` works as before.
+
+The device trees of the 37 images were also read directly: all force 4-bit ECC but v2.1.4's.
+
 ## v2.1.4
 
 v2.1.3's sources plus:
