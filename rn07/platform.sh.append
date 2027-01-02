@@ -1,0 +1,9 @@
+	xiaomi,ax3000e-rn07-stock|\
+	xiaomi,ax3000e-rn07-merged)
+		fw_setenv boot_wait on
+		fw_setenv uart_en 1
+		CI_UBIPART="rootfs"
+		CI_KERNPART="kernel"
+		CI_ROOTPART="rootfs"
+		nand_do_upgrade "$1"
+		;;

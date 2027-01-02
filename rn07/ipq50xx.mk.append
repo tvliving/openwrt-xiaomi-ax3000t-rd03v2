@@ -1,0 +1,34 @@
+
+define Device/xiaomi_ax3000e-rn07-base
+	$(call Device/FitImage)
+	$(call Device/UbiFit)
+	DEVICE_VENDOR := Xiaomi
+	DEVICE_MODEL := AX3000E RN07
+	BLOCKSIZE := 128k
+	PAGESIZE := 2048
+	SOC := ipq5018
+	NAND_SIZE := 64m
+	DEVICE_DTS_CONFIG := config@mp03.3
+	DEVICE_PACKAGES := ath11k-firmware-ipq5018-qcn6122 \
+		ipq-wifi-xiaomi_mi-router-ax3000t-v2
+ifneq ($(CONFIG_TARGET_ROOTFS_INITRAMFS),)
+	ARTIFACTS := initramfs-factory.ubi
+	ARTIFACT/initramfs-factory.ubi := append-image-stage initramfs-uImage.itb | ubinize-kernel
+endif
+endef
+
+define Device/xiaomi_ax3000e-rn07-stock
+	$(call Device/xiaomi_ax3000e-rn07-base)
+	DEVICE_VARIANT := stock
+	DEVICE_DTS := ipq5018-xiaomi_ax3000e-rn07-stock
+	KERNEL_SIZE := 6144k
+endef
+TARGET_DEVICES += xiaomi_ax3000e-rn07-stock
+
+define Device/xiaomi_ax3000e-rn07-merged
+	$(call Device/xiaomi_ax3000e-rn07-base)
+	DEVICE_VARIANT := merged
+	DEVICE_DTS := ipq5018-xiaomi_ax3000e-rn07-merged
+	KERNEL_SIZE := 12288k
+endef
+TARGET_DEVICES += xiaomi_ax3000e-rn07-merged

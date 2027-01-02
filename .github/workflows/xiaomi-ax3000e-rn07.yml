@@ -1,0 +1,197 @@
+# 小米 AX3000E RN07（IPQ5018 + QCN6122 + YT9215S，64MiB NAND）NSS 固件
+# 复用 build.sh 锁定的 kuncy7/openwrt-nss-edma 基线与 feeds，仅注入 RN07 设备与上游 YT921x 驱动。
+name: OpenWrt 小米 AX3000E RN07 (NSS, stock + merged)
+
+on:
+  workflow_dispatch:
+    inputs:
+      make_release:
+        description: '编译完成后发布 Release'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  TZ: Asia/Shanghai
+
+jobs:
+  build:
+    name: 🏗️ AX3000E RN07 NSS (stock + merged)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 420
+    steps:
+      - name: Checkout 源码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: 释放磁盘空间并加大 swap
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /opt/hostedtoolcache /usr/local/share/boost \
+                      /usr/local/lib/node_modules /usr/lib/jvm \
+                      /usr/share/swift /usr/share/miniconda /usr/share/rust \
+                      /usr/share/kotlinc /usr/share/gradle-* /opt/az \
+                      /opt/microsoft /usr/local/aws-cli /usr/local/.ghcup \
+                      /etc/mysql /etc/php /usr/local/go /opt/pipx 2>/dev/null || true
+          sudo systemctl stop docker docker.socket containerd 2>/dev/null || true
+          sudo rm -rf /var/lib/docker /var/lib/containerd 2>/dev/null || true
+          sudo swapoff -a || true
+          sudo fallocate -l 4G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          df -h / | tail -1
+
+      - name: 安装编译依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang flex bison g++ gawk gcc gettext \
+            git libncurses-dev libpython3-dev libssl-dev rsync unzip zlib1g-dev file wget \
+            curl libelf-dev ecj java-propose-classpath quilt squashfs-tools python3-setuptools \
+            device-tree-compiler qemu-user-static qemu-user busybox
+          command -v qemu-aarch64 >/dev/null 2>&1 || \
+            sudo ln -sf "$(command -v qemu-aarch64-static)" /usr/local/bin/qemu-aarch64
+
+      - name: 生成一次性构建签名密钥
+        run: |
+          WS=$(dirname "$PWD")
+          mkdir -p "$WS/keys/v2"
+          openssl ecparam -name prime256v1 -genkey -noout -out "$WS/keys/v2/private-key.pem"
+          chmod 600 "$WS/keys/v2/private-key.pem"
+          openssl ec -in "$WS/keys/v2/private-key.pem" -pubout -out "$WS/keys/v2/public-key.pem"
+          cp "$WS/keys/v2/public-key.pem" keys/public-key.pem
+
+      - name: 准备锁定基线源码树（PREPARE_ONLY）
+        run: |
+          git config user.name "rn07-ci"
+          git config user.email "rn07-ci@localhost"
+          TAG="rn07-$(TZ=Asia/Shanghai date +%Y%m%d)-r${GITHUB_RUN_NUMBER}"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          JOBS=4 TAG="$TAG" \
+            V2_REPO_URL="https://tvliving.github.io/openwrt-xiaomi-ax3000t-rd03v2/v2/$TAG/packages.adb" \
+            PREPARE_ONLY=1 ./build.sh
+
+      - name: 注入 RN07 设备、YT921x 驱动与内核配置
+        run: |
+          set -euo pipefail
+          T="$PWD/openwrt-v2"
+          cp rn07/dts/ipq5018-xiaomi_ax3000e-rn07-*.dts "$T/target/linux/qualcommax/dts/"
+          cat rn07/ipq50xx.mk.append >> "$T/target/linux/qualcommax/image/ipq50xx.mk"
+          python3 - "$T/target/linux/qualcommax/ipq50xx/base-files/lib/upgrade/platform.sh" <<'PY'
+          import sys
+          p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+          anchor = '	yuncore,ax830|\
+'
+          assert anchor in s
+          s = s.replace(anchor, open('rn07/platform.sh.append', encoding='utf-8').read() + anchor, 1)
+          open(p, 'w', encoding='utf-8').write(s)
+          PY
+          python3 - "$T/target/linux/qualcommax/ipq50xx/base-files/etc/board.d/02_network" <<'PY'
+          import sys
+          p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+          anchor = '	cmcc,pz-l8|\
+'
+          assert anchor in s
+          s = s.replace(anchor, anchor + open('rn07/02_network.append', encoding='utf-8').read(), 1)
+          open(p, 'w', encoding='utf-8').write(s)
+          PY
+          cat rn07/config-default.append >> "$T/target/linux/qualcommax/ipq50xx/config-default"
+          cp rn07/backport-6.18/967-*.patch "$T/target/linux/generic/backport-6.18/"
+          sed -i '/^CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_.*=y$/d' "$T/.config"
+          cat >> "$T/.config" <<EOF
+          CONFIG_TARGET_MULTI_PROFILE=y
+          CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_xiaomi_ax3000e_rn07_stock=y
+          CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_xiaomi_ax3000e_rn07_merged=y
+          EOF
+          (cd "$T" && make defconfig)
+          for s in \
+            CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_xiaomi_ax3000e_rn07_stock \
+            CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_xiaomi_ax3000e_rn07_merged \
+            CONFIG_NET_DSA_YT92XX CONFIG_NET_DSA_TAG_YT921X; do
+            grep -q "^$s=y" "$T/.config" || { echo "::error::$s 未生效"; exit 1; }
+          done
+          echo ">>> RN07 注入完成"
+
+      - name: 编译固件
+        run: |
+          set -euo pipefail
+          WS=$(dirname "$PWD")
+          T="$PWD/openwrt-v2"
+          mkdir -p "$WS/dl-v2"
+          [ -L "$T/dl" ] || ln -s "$WS/dl-v2" "$T/dl"
+          (cd "$T" && make download -j4 || make download -j1 V=s)
+          (cd "$T" && make -j$(nproc) || make -j1 V=s)
+
+      - name: 上传编译日志（失败时）
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: |
+            openwrt-v2/build.log
+            openwrt-v2/logs/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: 收集并校验产物
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          d="openwrt-v2/bin/targets/qualcommax/ipq50xx"
+          [ -d "$d" ] || { echo "::error::缺少 $d"; exit 1; }
+          for v in stock merged; do
+            for kind in factory.ubi sysupgrade.bin; do
+              f=$(find "$d" -maxdepth 1 -type f -name "*xiaomi_ax3000e-rn07-${v}*${kind}" | head -1)
+              [ -n "$f" ] || { echo "::error::缺少 ${v} ${kind}"; exit 1; }
+              cp "$f" out/
+              sz=$(stat -c%s "$f")
+              [ "$sz" -gt 1000000 ] || { echo "::error::$f 体积异常 ($sz)"; exit 1; }
+              echo "OK $(basename "$f") $sz bytes"
+            done
+          done
+          python3 - <<'PY'
+          import glob, os
+          for f in glob.glob('out/*factory.ubi'):
+              head = open(f, 'rb').read(4)
+              assert head == b'UBI#', f'{f} 不是 UBI 镜像: {head!r}'
+              print('UBI magic OK', os.path.basename(f))
+          PY
+          ls -lh out
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: images-ax3000e-rn07-nss
+          path: out/
+          retention-days: 14
+
+      - name: 发布 Release
+        if: ${{ inputs.make_release }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG="nss-ax3000e-rn07-$(TZ=Asia/Shanghai date +%Y%m%d)"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            TAG="${TAG}-r${GITHUB_RUN_NUMBER}"
+          fi
+          cat > /tmp/notes.md <<EOF
+          OpenWrt NSS 小米 AX3000E RN07（IPQ5018 + QCN6122 + YT9215S，64MiB NAND）
+
+          - 基线跟随 build.sh 锁定的 kuncy7/openwrt-nss-edma（\${TAG}），仅新增 RN07 设备与上游 YT921x DSA 驱动
+          - stock：官方双槽分区（rootfs 25MiB + rootfs_1 25MiB + overlay）
+          - merged：合并大分区（rootfs 0x00980000..0x04000000 54.5MiB）
+          - factory.ubi 配合 uboot-qsdk12.5-build 的 RN07 U-Boot/MIBIB/bootipq env 首刷
+          - 日志: \${{ github.server_url }}/\${{ github.repository }}/actions/runs/\${{ github.run_id }}
+          EOF
+          gh release create "$TAG" out/* \
+            --title "NSS AX3000E RN07 ($(TZ=Asia/Shanghai date +%Y-%m-%d))" \
+            --notes-file /tmp/notes.md
+          echo ">>> 已发布: $TAG"
