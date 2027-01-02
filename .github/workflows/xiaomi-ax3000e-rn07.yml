@@ -86,21 +86,19 @@ jobs:
           cat rn07/ipq50xx.mk.append >> "$T/target/linux/qualcommax/image/ipq50xx.mk"
           python3 - "$T/target/linux/qualcommax/ipq50xx/base-files/lib/upgrade/platform.sh" <<'PY'
           import sys
-          p = sys.argv[1]; s = open(p, encoding='utf-8').read()
-          anchor = '	yuncore,ax830|\
-'
-          assert anchor in s
-          s = s.replace(anchor, open('rn07/platform.sh.append', encoding='utf-8').read() + anchor, 1)
-          open(p, 'w', encoding='utf-8').write(s)
+          p = sys.argv[1]
+          lines = open(p, encoding='utf-8').read().splitlines(True)
+          i = next(i for i, l in enumerate(lines) if l.startswith('\tyuncore,ax830|'))
+          lines.insert(i, open('rn07/platform.sh.append', encoding='utf-8').read())
+          open(p, 'w', encoding='utf-8').write(''.join(lines))
           PY
           python3 - "$T/target/linux/qualcommax/ipq50xx/base-files/etc/board.d/02_network" <<'PY'
           import sys
-          p = sys.argv[1]; s = open(p, encoding='utf-8').read()
-          anchor = '	cmcc,pz-l8|\
-'
-          assert anchor in s
-          s = s.replace(anchor, anchor + open('rn07/02_network.append', encoding='utf-8').read(), 1)
-          open(p, 'w', encoding='utf-8').write(s)
+          p = sys.argv[1]
+          lines = open(p, encoding='utf-8').read().splitlines(True)
+          i = next(i for i, l in enumerate(lines) if l.startswith('\tcmcc,pz-l8|'))
+          lines.insert(i + 1, open('rn07/02_network.append', encoding='utf-8').read())
+          open(p, 'w', encoding='utf-8').write(''.join(lines))
           PY
           cat rn07/config-default.append >> "$T/target/linux/qualcommax/ipq50xx/config-default"
           cp rn07/backport-6.18/967-*.patch "$T/target/linux/generic/backport-6.18/"
@@ -185,11 +183,11 @@ jobs:
           cat > /tmp/notes.md <<EOF
           OpenWrt NSS 小米 AX3000E RN07（IPQ5018 + QCN6122 + YT9215S，64MiB NAND）
 
-          - 基线跟随 build.sh 锁定的 kuncy7/openwrt-nss-edma（\${TAG}），仅新增 RN07 设备与上游 YT921x DSA 驱动
+          - 基线跟随 build.sh 锁定的 kuncy7/openwrt-nss-edma（${TAG}），仅新增 RN07 设备与上游 YT921x DSA 驱动
           - stock：官方双槽分区（rootfs 25MiB + rootfs_1 25MiB + overlay）
           - merged：合并大分区（rootfs 0x00980000..0x04000000 54.5MiB）
           - factory.ubi 配合 uboot-qsdk12.5-build 的 RN07 U-Boot/MIBIB/bootipq env 首刷
-          - 日志: \${{ github.server_url }}/\${{ github.repository }}/actions/runs/\${{ github.run_id }}
+          - 日志: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           EOF
           gh release create "$TAG" out/* \
             --title "NSS AX3000E RN07 ($(TZ=Asia/Shanghai date +%Y-%m-%d))" \
