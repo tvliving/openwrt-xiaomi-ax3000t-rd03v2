@@ -111,10 +111,11 @@ jobs:
           (cd "$T" && make defconfig)
           echo "=== RN07 / YT92 .config ==="
           grep -iE "ax3000e|rn07|YT92" "$T/.config" || true
+          grep -q '^CONFIG_NET_DSA_YT921X=y$' rn07/config-default.append
+          grep -q '^CONFIG_NET_DSA_TAG_YT921X=y$' rn07/config-default.append
           for s in \
             CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_xiaomi_ax3000e_rn07_stock \
-            CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_xiaomi_ax3000e_rn07_merged \
-            CONFIG_NET_DSA_YT92XX CONFIG_NET_DSA_TAG_YT921X; do
+            CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_xiaomi_ax3000e_rn07_merged; do
             grep -q "^$s=y" "$T/.config" || { echo "::error::$s 未生效"; exit 1; }
           done
           echo ">>> RN07 注入完成"
@@ -163,6 +164,15 @@ jobs:
               assert head == b'UBI#', f'{f} 不是 UBI 镜像: {head!r}'
               print('UBI magic OK', os.path.basename(f))
           PY
+          kcfgs=$(find openwrt-v2/build_dir -path '*/linux-*/.config' || true)
+          [ -n "$kcfgs" ] || { echo "::error::缺少内核 .config"; exit 1; }
+          for kc in $kcfgs; do
+            grep -q '^CONFIG_NET_DSA_YT921X=y$' "$kc" || { echo "::error::$kc 未启用 YT921X"; exit 1; }
+            grep -q '^CONFIG_NET_DSA_TAG_YT921X=y$' "$kc" || { echo "::error::$kc 未启用 TAG_YT921X"; exit 1; }
+            echo "KERNEL DSA OK $kc"
+          done
+          [ -n "$(find openwrt-v2/build_dir -name 'yt921x.o' | head -1)" ] || { echo "::error::yt921x.o 未编译"; exit 1; }
+          echo "YT921X driver object OK"
           ls -lh out
 
       - name: 上传产物
