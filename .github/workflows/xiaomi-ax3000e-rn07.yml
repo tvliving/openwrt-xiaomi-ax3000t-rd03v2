@@ -88,7 +88,7 @@ jobs:
           import sys
           p = sys.argv[1]
           lines = open(p, encoding='utf-8').read().splitlines(True)
-          i = next(i for i, l in enumerate(lines) if l.startswith('\tyuncore,ax830|'))
+          i = next(i for i, l in enumerate(lines) if l.startswith('\tnetgear,wax630e|'))
           lines.insert(i, open('rn07/platform.sh.append', encoding='utf-8').read())
           open(p, 'w', encoding='utf-8').write(''.join(lines))
           PY
