@@ -1,5 +1,5 @@
 
-define Device/xiaomi_ax3000e-rn07-base
+define Device/xiaomi_ax3000e_rn07_base
 	$(call Device/FitImage)
 	$(call Device/UbiFit)
 	DEVICE_VENDOR := Xiaomi
@@ -17,18 +17,18 @@ ifneq ($(CONFIG_TARGET_ROOTFS_INITRAMFS),)
 endif
 endef
 
-define Device/xiaomi_ax3000e-rn07-stock
-	$(call Device/xiaomi_ax3000e-rn07-base)
+define Device/xiaomi_ax3000e_rn07_stock
+	$(call Device/xiaomi_ax3000e_rn07_base)
 	DEVICE_VARIANT := stock
 	DEVICE_DTS := ipq5018-xiaomi_ax3000e-rn07-stock
 	KERNEL_SIZE := 6144k
 endef
-TARGET_DEVICES += xiaomi_ax3000e-rn07-stock
+TARGET_DEVICES += xiaomi_ax3000e_rn07_stock
 
-define Device/xiaomi_ax3000e-rn07-merged
-	$(call Device/xiaomi_ax3000e-rn07-base)
+define Device/xiaomi_ax3000e_rn07_merged
+	$(call Device/xiaomi_ax3000e_rn07_base)
 	DEVICE_VARIANT := merged
 	DEVICE_DTS := ipq5018-xiaomi_ax3000e-rn07-merged
 	KERNEL_SIZE := 12288k
 endef
-TARGET_DEVICES += xiaomi_ax3000e-rn07-merged
+TARGET_DEVICES += xiaomi_ax3000e_rn07_merged
