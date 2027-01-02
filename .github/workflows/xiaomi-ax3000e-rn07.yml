@@ -101,7 +101,10 @@ jobs:
           open(p, 'w', encoding='utf-8').write(''.join(lines))
           PY
           cat rn07/config-default.append >> "$T/target/linux/qualcommax/ipq50xx/config-default"
-          cp rn07/backport-6.18/967-*.patch "$T/target/linux/generic/backport-6.18/"
+          # NSS 基线的 pending-6.18/760-09 (MxL862x DSA) 会与 YT921x 争用 include/net/dsa.h 枚举，
+          # 因此放到 hack-6.18 阶段（pending 之后）应用；967-02 已包含 MxL862_8021Q 上下文。
+          mkdir -p "$T/target/linux/generic/hack-6.18"
+          cp rn07/backport-6.18/967-*.patch "$T/target/linux/generic/hack-6.18/"
           sed -i '/^CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_.*=y$/d' "$T/.config"
           cat >> "$T/.config" <<EOF
           CONFIG_TARGET_MULTI_PROFILE=y
