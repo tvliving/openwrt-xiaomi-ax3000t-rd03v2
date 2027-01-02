@@ -109,6 +109,8 @@ jobs:
           CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_xiaomi_ax3000e_rn07_merged=y
           EOF
           (cd "$T" && make defconfig)
+          echo "=== RN07 / YT92 .config ==="
+          grep -iE "ax3000e|rn07|YT92" "$T/.config" || true
           for s in \
             CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_xiaomi_ax3000e_rn07_stock \
             CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_xiaomi_ax3000e_rn07_merged \
